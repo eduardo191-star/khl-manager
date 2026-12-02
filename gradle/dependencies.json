@@ -1,0 +1,23 @@
+{
+  "$comment": "External dependencies imported from Google Maven / Maven Central. Mirrors gradle/libs.versions.toml.",
+  "platform": {
+    "agp": "8.7.3",
+    "kotlin": "2.0.21",
+    "compileSdk": 35,
+    "targetSdk": 35,
+    "minSdk": 26,
+    "java": 17
+  },
+  "libraries": [
+    { "group": "androidx.core", "name": "core-ktx", "version": "1.15.0", "repo": "google" },
+    { "group": "androidx.annotation", "name": "annotation", "version": "1.9.1", "repo": "google" },
+    { "group": "androidx.lifecycle", "name": "lifecycle-runtime-ktx", "version": "2.8.7", "repo": "google" },
+    { "group": "androidx.lifecycle", "name": "lifecycle-runtime-compose", "version": "2.8.7", "repo": "google" },
+    { "group": "androidx.lifecycle", "name": "lifecycle-viewmodel-compose", "version": "2.8.7", "repo": "google" },
+    { "group": "androidx.activity", "name": "activity-compose", "version": "1.9.3", "repo": "google" },
+    { "group": "androidx.compose", "name": "compose-bom", "version": "2024.12.01", "repo": "google" },
+    { "group": "androidx.navigation", "name": "navigation-compose", "version": "2.8.5", "repo": "google" },
+    { "group": "org.jetbrains.kotlinx", "name": "kotlinx-coroutines-android", "version": "1.9.0", "repo": "mavenCentral" },
+    { "group": "org.jetbrains.kotlinx", "name": "kotlinx-serialization-json", "version": "1.7.3", "repo": "mavenCentral" }
+  ]
+}
