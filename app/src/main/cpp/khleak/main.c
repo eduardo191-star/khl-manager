@@ -367,6 +367,8 @@ int main(int argc, char **argv)
 	 */
 	if (!strcmp(cmd, "rootd"))
 		return rootd_run();
+	if (!strcmp(cmd, "modules-mount"))
+		return khlsu_mount_main();
 	if (!strcmp(cmd, "rootd-stop"))
 		return rootd_stop();
 	if (!strcmp(cmd, "su-install"))

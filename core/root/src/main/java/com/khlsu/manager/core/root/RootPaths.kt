@@ -20,9 +20,25 @@ object RootPaths {
     const val POLICY_DIR: String = "/data/adb/khlsu"
     const val POLICY_FILE: String = "$POLICY_DIR/policy.json"
 
+    /**
+     * Flat policy the rootd daemon reads directly (one rule per line:
+     * "<uid> <allow|deny> <until_epoch_ms>"). Written in sync with
+     * [POLICY_FILE]; see docs/API.md.
+     */
+    const val POLICY_FLAT_FILE: String = "$POLICY_DIR/policy.vmap"
+
+    /** Pending interactive root requests (daemon ↔ manager contract). */
+    const val REQUESTS_DIR: String = "$POLICY_DIR/requests"
+
+    /** How long rootd waits for the manager's answer (seconds). */
+    const val REQUEST_TIMEOUT_SECONDS: Int = 60
+
     /** KernelSU-compatible module roots (same layout as ksud). */
     const val MODULES_DIR: String = "/data/adb/modules"
     const val MODULES_UPDATE_DIR: String = "/data/adb/modules_update"
+
+    /** Boot engine script (assets/modules-boot.sh) installed for rootd/boot. */
+    const val MODULES_BOOT_SCRIPT: String = "$POLICY_DIR/modules-boot.sh"
 
     /** Staging area readable/writable by both the app (via root copy) and root. */
     const val STAGING_DIR: String = "/data/local/tmp/khlsu"

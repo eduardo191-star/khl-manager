@@ -245,6 +245,8 @@ int su_remove(void);
 int kh_setprop(int argc, char **argv);
 /* 停掉所有 rootd 实例并删除 socket */
 int rootd_stop(void);
+/* Magic mount engine (khlsu_mount.c): khl modules-mount */
+int khlsu_mount_main(void);
 /* 删除 rootd 的日志/socket 残留文件（rootd 已被 SIGKILL 后调用） */
 void rootd_remove_logfile(void);
 

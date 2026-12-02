@@ -18,6 +18,8 @@ set(KHL_SOURCES
     khleak/race.c
     khleak/plant.c
     khleak/rootd.c
+    khleak/khlsu_policy.c
+    khleak/khlsu_mount.c
     khleak/profile.c
     khleak/main.c
 )

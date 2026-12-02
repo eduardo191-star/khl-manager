@@ -108,6 +108,34 @@
     <string name="boot_notification_success">Root is active</string>
     <string name="boot_notification_failed">Root elevation failed</string>
 
+    <!-- Superuser request prompt (Magisk-style) -->
+    <string name="request_channel">Root requests</string>
+    <string name="request_notification_title">Superuser request</string>
+    <string name="request_notification_text">An app is requesting root access — tap to review</string>
+    <string name="request_title">Superuser request</string>
+    <string name="request_subtitle">%1$s requests superuser access</string>
+    <string name="request_uid_label">UID %1$d · PID %2$d</string>
+    <string name="request_command_label">Command</string>
+    <string name="request_scope_once">Only this time</string>
+    <string name="request_scope_minutes">10 minutes</string>
+    <string name="request_scope_forever">Forever</string>
+    <string name="request_allow">Allow</string>
+    <string name="request_deny">Deny</string>
+    <string name="request_expires_in">Auto-deny in %1$d s</string>
+    <string name="request_unknown_app">Unknown app</string>
+    <string name="request_none_pending">No pending requests</string>
+    <string name="superuser_pending_banner">%1$d pending root request(s)</string>
+    <string name="superuser_pending_review">Review</string>
+
+    <!-- Module menu -->
+    <string name="modules_menu_update">Update</string>
+    <string name="modules_menu_uninstall">Uninstall</string>
+    <string name="modules_menu_action">Run action</string>
+    <string name="modules_menu_webui">Open WebUI</string>
+    <string name="modules_uninstall_confirm_title">Uninstall module</string>
+    <string name="modules_uninstall_confirm_body">%1$s will be removed on the next boot. Continue?</string>
+    <string name="modules_update_hint">Select the new version of %1$s</string>
+
     <!-- Generic -->
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>

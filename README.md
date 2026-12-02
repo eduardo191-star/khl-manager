@@ -67,7 +67,12 @@ download interface.
 
 ## Superuser policy contract
 
-`/data/adb/khlsu/policy.json`:
+The grant flow is Magisk-style: rootd checks `/data/adb/khlsu/policy.vmap`
+on every su request; unknown uids get an interactive prompt (notification →
+`RootRequestActivity` with countdown, "only this time / 10 min / forever").
+Full protocol, file formats and the su command API: **`docs/API.md`**.
+
+`/data/adb/khlsu/policy.json` (rich document kept in sync by the manager):
 
 ```json
 {
@@ -79,9 +84,6 @@ download interface.
   ]
 }
 ```
-
-The manager writes this file through the root executor. Enforcement happens
-in rootd (client uid → decision) — see the khleak repo for the daemon side.
 
 ## Architecture
 

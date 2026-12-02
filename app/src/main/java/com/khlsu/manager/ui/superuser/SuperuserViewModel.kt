@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.khlsu.manager.KhlApp
 import com.khlsu.manager.core.log.LogManager
 import com.khlsu.manager.core.superuser.AppInfo
+import com.khlsu.manager.core.superuser.RootRequest
 import com.khlsu.manager.core.superuser.SuperuserPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 data class SuperuserUiState(
     val apps: List<AppInfo> = emptyList(),
     val policy: SuperuserPolicy = SuperuserPolicy(),
+    val pendingRequests: List<RootRequest> = emptyList(),
     val query: String = "",
     val showOnlyAllowed: Boolean = false,
     val busy: Boolean = false,
@@ -48,11 +50,18 @@ class SuperuserViewModel(
             _state.value = _state.value.copy(busy = true)
             val apps = graph.listApps()
             val policy = graph.loadPolicy()
+            val pending = graph.rootRequests.list()
             graph.log.append(
                 LogManager.TAG_SUPERUSER,
-                "loaded ${apps.size} apps, ${policy.apps.size} policy entries",
+                "loaded ${apps.size} apps, ${policy.apps.size} policy entries, " +
+                    "${pending.size} pending requests",
             )
-            _state.value = _state.value.copy(apps = apps, policy = policy, busy = false)
+            _state.value = _state.value.copy(
+                apps = apps,
+                policy = policy,
+                pendingRequests = pending,
+                busy = false,
+            )
         }
     }
 

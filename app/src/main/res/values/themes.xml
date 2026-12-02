@@ -9,4 +9,13 @@
     <style name="Theme.KhlSU.WebView">
         <item name="android:windowBackground">@android:color/white</item>
     </style>
+
+    <!-- Magisk-style root request prompt: dialog-like translucent activity. -->
+    <style name="Theme.KhlSU.Request">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
 </resources>

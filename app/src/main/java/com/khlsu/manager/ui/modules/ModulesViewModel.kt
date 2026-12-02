@@ -18,6 +18,10 @@ data class ModulesUiState(
     val installingName: String? = null,
     val installLog: String = "",
     val message: String? = null,
+    /** Module id waiting for the user to pick its update zip, if any. */
+    val pendingUpdateId: String? = null,
+    /** Module id waiting for uninstall confirmation, if any. */
+    val pendingUninstallId: String? = null,
 )
 
 /** ViewModel behind the Modules screen, driven by module use cases. */
@@ -65,9 +69,42 @@ class ModulesViewModel(
         }
     }
 
-    fun installFromUri(uri: Uri) {
+    /** Marks a module as waiting for its update zip (picker opens next). */
+    fun beginUpdate(module: Module) {
+        _state.value = _state.value.copy(pendingUpdateId = module.id)
+    }
+
+    /** Marks a module as waiting for uninstall confirmation. */
+    fun beginUninstall(module: Module) {
+        _state.value = _state.value.copy(pendingUninstallId = module.id)
+    }
+
+    fun cancelPending() {
+        _state.value = _state.value.copy(pendingUpdateId = null, pendingUninstallId = null)
+    }
+
+    /** Confirms the pending uninstall (marks `remove`; applies on reboot). */
+    fun confirmUninstall() {
+        val id = _state.value.pendingUninstallId ?: return
+        val module = _state.value.modules.firstOrNull { it.id == id } ?: run {
+            cancelPending()
+            return
+        }
+        _state.value = _state.value.copy(pendingUninstallId = null)
+        markRemove(module, remove = true)
+    }
+
+    /**
+     * Installs the picked zip. With [updateModuleId] set it is an update of
+     * that module (same ksud install path: modules_update/<id> + update flag).
+     */
+    fun installFromUri(uri: Uri, updateModuleId: String? = null) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, installLog = "")
+            _state.value = _state.value.copy(
+                busy = true,
+                installLog = "",
+                pendingUpdateId = null,
+            )
             when (val outcome = graph.installModule(uri) { line ->
                 _state.value = _state.value.copy(installLog = _state.value.installLog + line + "\n")
             }) {
@@ -76,7 +113,8 @@ class ModulesViewModel(
                     _state.value = _state.value.copy(busy = false, message = outcome.reason)
                 }
                 is InstallModuleUseCase.Result.Success -> {
-                    graph.log.append(LogManager.TAG_MODULES, "install ${outcome.id} OK")
+                    val verb = if (updateModuleId != null) "update" else "install"
+                    graph.log.append(LogManager.TAG_MODULES, "$verb ${outcome.id} OK")
                     _state.value = _state.value.copy(
                         busy = false,
                         installingName = null,

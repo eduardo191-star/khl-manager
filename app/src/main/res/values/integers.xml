@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seconds the root request prompt shows before auto-denying.
+         Must match RootPaths.REQUEST_TIMEOUT_SECONDS and rootd's wait. -->
+    <integer name="request_timeout_seconds">60</integer>
+</resources>

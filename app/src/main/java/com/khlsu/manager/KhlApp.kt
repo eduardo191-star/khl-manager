@@ -61,6 +61,10 @@ class KhlApp : Application() {
 
         val appsProvider: InstalledAppsProvider by lazy { InstalledAppsProvider(app) }
 
+        val rootRequests: com.khlsu.manager.core.superuser.RootRequestRepository by lazy {
+            com.khlsu.manager.core.superuser.RootRequestRepository(root, policyRepository)
+        }
+
         // ---- domain use cases ----------------------------------------------
 
         val getRootState: GetRootStateUseCase by lazy { GetRootStateUseCase(root) }

@@ -21,5 +21,6 @@ android {
 
 dependencies {
     api(project(":core:shell"))
+    implementation(project(":core:system"))
     implementation(libs.kotlinx.coroutines.android)
 }

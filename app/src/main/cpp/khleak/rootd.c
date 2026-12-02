@@ -21,6 +21,7 @@
 
 #define _GNU_SOURCE 1
 #include "miro.h"
+#include "khlsu_policy.h"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -434,7 +435,7 @@ static void serve_interactive(int c, char **argv, const struct su_exec *e)
  * 然后把 socket dup 到 0/1/2 并 execve。
  * 子进程继承 rootd 的 cred，所以运行的就是 root。
  */
-static void handle_client(int c)
+static void handle_client(int c, uid_t caller_uid, pid_t caller_pid)
 {
 	char req[2048];
 	size_t used = 0;
@@ -589,6 +590,25 @@ static void handle_client(int c)
 		}
 		argv[nargs] = NULL;
 		e.argv = argv;
+
+		/*
+		 * khlSU: política de superusuario (estilo Magisk). La
+		 * decisión es sobre el uid QUE PIDE root (caller), no sobre
+		 * el uid destino del request. Si el manager no responde a
+		 * tiempo, se deniega.
+		 */
+		{
+			int verdict = khlsu_policy_decide(
+				caller_uid, caller_pid,
+				(rest && rest[0]) ? rest : NULL, 60);
+
+			if (verdict != 1) {
+				dprintf(c, "khlSU: acceso superusuario denegado "
+					"(uid %d)\n", (int)caller_uid);
+				su_report(stfd, 1);
+				_exit(1);
+			}
+		}
 
 		if (!strcmp(mode, "c")) {
 			char *cargv[4];
@@ -911,18 +931,21 @@ int rootd_run(void)
 			close(c);
 			continue;
 		}
-		if (cr.uid != 0 && cr.uid != 2000) {
-			ERR("[rootd] 拒绝 uid=%u pid=%d", (unsigned)cr.uid,
-			    (int)cr.pid);
-			(void)write_all(c, "DENY\n", 5);
-			close(c);
-			continue;
-		}
+		/*
+		 * Antes sólo se aceptaba uid 0/2000 y el resto recibía
+		 * DENY sin más. Ahora cualquier uid puede conectar y la
+		 * decisión la toma la política de khlSU (khlsu_policy.c):
+		 * 0/2000 pasan siempre, las apps pasan por policy.vmap y,
+		 * si no hay decisión, por el prompt del manager (Magisk).
+		 * Esto vive en handle_client porque necesita el comando
+		 * solicitado para mostrárselo al usuario.
+		 */
+		(void)cr;
 
 		p = fork();
 		if (p == 0) {
 			close(lfd);
-			handle_client(c);
+			handle_client(c, cr.uid, cr.pid);
 			_exit(127);
 		}
 		if (p < 0)

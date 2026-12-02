@@ -106,6 +106,34 @@
     <string name="boot_notification_success">Root activo</string>
     <string name="boot_notification_failed">La elevación de root falló</string>
 
+    <!-- Prompt de petición de superusuario (estilo Magisk) -->
+    <string name="request_channel">Peticiones de root</string>
+    <string name="request_notification_title">Petición de superusuario</string>
+    <string name="request_notification_text">Una app está pidiendo acceso root — toca para revisarla</string>
+    <string name="request_title">Petición de superusuario</string>
+    <string name="request_subtitle">%1$s solicita acceso superusuario</string>
+    <string name="request_uid_label">UID %1$d · PID %2$d</string>
+    <string name="request_command_label">Comando</string>
+    <string name="request_scope_once">Solo esta vez</string>
+    <string name="request_scope_minutes">10 minutos</string>
+    <string name="request_scope_forever">Para siempre</string>
+    <string name="request_allow">Permitir</string>
+    <string name="request_deny">Denegar</string>
+    <string name="request_expires_in">Se deniega automáticamente en %1$d s</string>
+    <string name="request_unknown_app">App desconocida</string>
+    <string name="request_none_pending">No hay peticiones pendientes</string>
+    <string name="superuser_pending_banner">%1$d petición(es) de root pendiente(s)</string>
+    <string name="superuser_pending_review">Revisar</string>
+
+    <!-- Menú de módulos -->
+    <string name="modules_menu_update">Actualizar</string>
+    <string name="modules_menu_uninstall">Desinstalar</string>
+    <string name="modules_menu_action">Ejecutar acción</string>
+    <string name="modules_menu_webui">Abrir WebUI</string>
+    <string name="modules_uninstall_confirm_title">Desinstalar módulo</string>
+    <string name="modules_uninstall_confirm_body">%1$s se eliminará en el próximo arranque. ¿Continuar?</string>
+    <string name="modules_update_hint">Selecciona la nueva versión de %1$s</string>
+
     <!-- Generic -->
     <string name="ok">Aceptar</string>
     <string name="cancel">Cancelar</string>

@@ -4,33 +4,43 @@ import android.app.Activity
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
+import com.khlsu.manager.core.root.RootExecutor
+import com.khlsu.manager.ui.modules.webui.KsuIO
+import com.khlsu.manager.ui.modules.webui.KsuPm
+import com.khlsu.manager.ui.modules.webui.RootCmd
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * JavaScript bridge exposed to module WebUIs as `window.ksu`, mirroring the
- * KernelSU manager API (exec/spawn/toast/fullScreen/moduleInfo/listPackages
- * /getPackagesInfo/exit) so modules written for KernelSU run unmodified.
+ * KernelSU manager API (WebViewInterface.kt) so modules written for KernelSU
+ * run unmodified:
  *
- * exec() overloads:
- *   ksu.exec(cmd) -> stdout string
+ *   ksu.exec(cmd)                          -> stdout string
  *   ksu.exec(cmd, callbackName)            -> async callback(code, out, err)
  *   ksu.exec(cmd, options, callbackName)   -> options: {cwd, env{...}}
- * spawn(command, argsJson, options, callbackName) -> EventEmitter-style
- *   callbacks: callbackName.stdout.emit('data', ...), .emit('exit', code).
+ *   ksu.spawn(cmd, argsJson, options, cb)  -> cb.stdout/stderr.emit('data'),
+ *                                             cb.emit('exit'|'error', ...)
+ *   ksu.toast(msg), ksu.fullScreen(bool), ksu.enableEdgeToEdge(bool)
+ *   ksu.moduleInfo() -> JSON (moduleDir + module.prop keys)
+ *   ksu.io()  -> root file API (File/FileInputStream/FileOutputStream/
+ *                RandomAccessFile), version 1
+ *   ksu.pm()  -> package API (listPackages/getPackagesInfo), version 1
+ *   ksu.exit()
  */
 class WebUiBridge(
     private val activity: Activity,
     private val webView: WebView,
     private val moduleId: String,
+    rootExecutor: RootExecutor,
 ) {
 
-    private val rootExecutor
-        get() = com.khlsu.manager.KhlApp.graph(activity.application).root
+    private val rootCmd = RootCmd(rootExecutor)
+    private val ioImpl: KsuIO = KsuIO(rootCmd, activity.cacheDir)
 
     @JavascriptInterface
     fun exec(cmd: String): String =
-        rootExecutor.exec(cmd).stdout
+        rootCmd.exec(cmd).stdout
 
     @JavascriptInterface
     fun exec(cmd: String, callbackFunc: String) {
@@ -42,7 +52,7 @@ class WebUiBridge(
         val finalCommand = StringBuilder()
         applyOptions(finalCommand, options)
         finalCommand.append(cmd)
-        val result = rootExecutor.exec(finalCommand.toString())
+        val result = rootCmd.exec(finalCommand.toString())
         postCallback(
             callbackFunc,
             "(${result.code}, ${JSONObject.quote(result.stdout)}, ${JSONObject.quote(result.stderr)})",
@@ -62,10 +72,19 @@ class WebUiBridge(
         } else {
             finalCommand.append(command)
         }
-        val result = rootExecutor.exec(finalCommand.toString())
+        val result = rootCmd.exec(finalCommand.toString())
         postEmit(callbackFunc, "stdout", "data", JSONObject.quote(result.stdout))
         postEmit(callbackFunc, "stderr", "data", JSONObject.quote(result.stderr))
         postEmit(callbackFunc, "", "exit", result.code.toString())
+        if (result.code != 0) {
+            postEmit(
+                callbackFunc,
+                "",
+                "error",
+                "(function(){var e=new Error();e.exitCode=${result.code};e.message=" +
+                    JSONObject.quote(result.stderr) + ";return e;})()",
+            )
+        }
     }
 
     @JavascriptInterface
@@ -102,8 +121,8 @@ class WebUiBridge(
         val info = JSONObject()
         val moduleDir = "${com.khlsu.manager.core.root.RootPaths.MODULES_DIR}/$moduleId"
         info.put("moduleDir", moduleDir)
-        val dump = rootExecutor.exec(
-            "cat '$moduleDir/module.prop' 2>/dev/null",
+        val dump = rootCmd.exec(
+            "cat ${com.khlsu.manager.ui.modules.webui.shellQuote("$moduleDir/module.prop")} 2>/dev/null",
         ).stdout
         for (line in dump.lines()) {
             val idx = line.indexOf('=')
@@ -117,58 +136,28 @@ class WebUiBridge(
 
     @Deprecated("Use ksu.pm().listPackages() instead")
     @JavascriptInterface
-    fun listPackages(type: String): String {
-        val pm = activity.packageManager
-        val flags = android.content.pm.PackageManager.GET_META_DATA
-        val array = JSONArray()
-        for (pkg in pm.getInstalledPackages(flags)) {
-            val app = pkg.applicationInfo ?: continue
-            val isSystem = (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-            val include = when (type.lowercase()) {
-                "system" -> isSystem
-                "user" -> !isSystem
-                else -> true
-            }
-            if (include) array.put(pkg.packageName)
-        }
-        return array.toString()
-    }
+    fun listPackages(type: String): String =
+        KsuPm(activity.applicationContext).listPackages(type)
 
     @Deprecated("Use ksu.pm().getPackagesInfo() instead")
     @JavascriptInterface
-    fun getPackagesInfo(packageNamesJson: String): String {
-        val pm = activity.packageManager
-        val wanted = JSONArray(packageNamesJson)
-        val array = JSONArray()
-        for (i in 0 until wanted.length()) {
-            val name = wanted.getString(i)
-            val obj = JSONObject()
-            obj.put("packageName", name)
-            runCatching {
-                val pkg = pm.getPackageInfo(name, android.content.pm.PackageManager.GET_META_DATA)
-                val app = pkg.applicationInfo
-                obj.put("versionName", pkg.versionName ?: "")
-                obj.put(
-                    "versionCode",
-                    androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pkg),
-                )
-                obj.put("appLabel", pm.getApplicationLabel(app).toString())
-                obj.put("uid", app.uid)
-                obj.put(
-                    "isSystem",
-                    (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
-                )
-            }.onFailure {
-                obj.put("error", "Package not found or inaccessible")
-            }
-            array.put(obj)
-        }
-        return array.toString()
-    }
+    fun getPackagesInfo(packageNamesJson: String): String =
+        KsuPm(activity.applicationContext).getPackagesInfo(packageNamesJson)
+
+    @JavascriptInterface
+    fun io(): KsuIO = ioImpl
+
+    @JavascriptInterface
+    fun pm(): KsuPm = KsuPm(activity.applicationContext)
 
     @JavascriptInterface
     fun exit() {
         activity.finish()
+    }
+
+    /** Close every io() handle; call when the hosting activity is destroyed. */
+    fun destroy() {
+        ioImpl.destroy()
     }
 
     private fun applyOptions(sb: StringBuilder, options: String?) {

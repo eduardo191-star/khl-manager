@@ -12,28 +12,42 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.khlsu.manager.R
 import com.khlsu.manager.core.modules.Module
 import com.khlsu.manager.ui.VmFactory
+import com.khlsu.manager.ui.components.ConfirmDialog
 import com.khlsu.manager.ui.components.EmptyState
 import com.khlsu.manager.ui.components.SectionHeader
 
-/** Module manager screen: list, toggle, install zips, open WebUIs. */
+/**
+ * Module manager: install button (SAF zip picker), installed module list
+ * with per-module enable switch and an overflow menu (run action, WebUI,
+ * update, uninstall).
+ */
 @Composable
 fun ModulesScreen(
     viewModel: ModulesViewModel = viewModel(
@@ -43,10 +57,20 @@ fun ModulesScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
 
-    val picker = rememberLauncherForActivityResult(
+    // Install picker (green button) and update picker (per-module menu).
+    val installPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { viewModel.installFromUri(it) } }
+
+    val updatePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        uri?.let(viewModel::installFromUri)
+        val target = state.pendingUpdateId
+        if (uri != null && target != null) {
+            viewModel.installFromUri(uri, updateModuleId = target)
+        } else if (uri != null) {
+            viewModel.installFromUri(uri)
+        }
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -58,7 +82,7 @@ fun ModulesScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = {
-                    picker.launch(arrayOf("application/zip", "application/octet-stream"))
+                    installPicker.launch(arrayOf("application/zip", "application/octet-stream"))
                 },
                 enabled = !state.busy,
             ) {
@@ -72,7 +96,7 @@ fun ModulesScreen(
                     Text(
                         message,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontFamily = FontFamily.Monospace,
                     )
                     TextButton(onClick = viewModel::clearMessage) {
                         Text(stringResource(R.string.close))
@@ -92,15 +116,34 @@ fun ModulesScreen(
                     ModuleCard(
                         module = module,
                         onToggle = { viewModel.setEnabled(module, !module.enabled) },
-                        onRemove = { viewModel.markRemove(module, !module.remove) },
-                        onAction = { viewModel.runAction(module) },
-                        onWebUi = {
-                            WebUiActivity.start(context, module.id)
+                        onRunAction = { viewModel.runAction(module) },
+                        onWebUi = { WebUiActivity.start(context, module.id) },
+                        onUpdate = {
+                            viewModel.beginUpdate(module)
+                            updatePicker.launch(
+                                arrayOf("application/zip", "application/octet-stream"),
+                            )
                         },
+                        onUninstall = { viewModel.beginUninstall(module) },
                     )
                 }
             }
         }
+    }
+
+    // Uninstall confirmation (Magisk-style: applies on next boot).
+    val pendingId = state.pendingUninstallId
+    if (pendingId != null) {
+        val module = state.modules.firstOrNull { it.id == pendingId }
+        ConfirmDialog(
+            title = stringResource(R.string.modules_uninstall_confirm_title),
+            body = stringResource(
+                R.string.modules_uninstall_confirm_body,
+                module?.name ?: pendingId,
+            ),
+            onConfirm = viewModel::confirmUninstall,
+            onDismiss = viewModel::cancelPending,
+        )
     }
 }
 
@@ -108,19 +151,61 @@ fun ModulesScreen(
 private fun ModuleCard(
     module: Module,
     onToggle: () -> Unit,
-    onRemove: () -> Unit,
-    onAction: () -> Unit,
+    onRunAction: () -> Unit,
     onWebUi: () -> Unit,
+    onUpdate: () -> Unit,
+    onUninstall: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(module.name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.modules_by_author, module.author) +
-                    " · " + stringResource(R.string.modules_version, module.version, module.versionCode),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(module.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.modules_by_author, module.author) +
+                            " · " + stringResource(
+                                R.string.modules_version,
+                                module.version,
+                                module.versionCode,
+                            ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = module.enabled, onCheckedChange = { onToggle() })
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = null)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (module.hasAction) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.modules_menu_action)) },
+                            onClick = { menuOpen = false; onRunAction() },
+                        )
+                    }
+                    if (module.hasWebUi) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.modules_menu_webui)) },
+                            onClick = { menuOpen = false; onWebUi() },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.modules_menu_update)) },
+                        onClick = { menuOpen = false; onUpdate() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.modules_menu_uninstall)) },
+                        onClick = { menuOpen = false; onUninstall() },
+                    )
+                }
+            }
+
             if (module.description.isNotBlank()) {
                 Text(
                     module.description,
@@ -133,32 +218,6 @@ private fun ModuleCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onToggle) {
-                    Text(
-                        stringResource(
-                            if (module.enabled) R.string.modules_disable else R.string.modules_enable,
-                        ),
-                    )
-                }
-                TextButton(onClick = onRemove) {
-                    Text(
-                        stringResource(
-                            if (module.remove) R.string.modules_undo_uninstall else R.string.modules_uninstall,
-                        ),
-                    )
-                }
-                if (module.hasAction) {
-                    TextButton(onClick = onAction) {
-                        Text(stringResource(R.string.modules_action))
-                    }
-                }
-                if (module.hasWebUi) {
-                    AssistChip(onClick = onWebUi, label = {
-                        Text(stringResource(R.string.modules_webui))
-                    })
-                }
-            }
         }
     }
 }

@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.khlsu.manager.R
 import com.khlsu.manager.core.log.LogManager
+import com.khlsu.manager.core.modules.ModuleBootInstaller
 import com.khlsu.manager.core.root.KhleakRootExecutor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,18 @@ class ElevationService : Service() {
                 if (installSu) {
                     val su = executor.installSu()
                     log.append(LogManager.TAG_BOOT, "su-install rc=${su.code}")
+                }
+                // Module lifecycle: applies staged updates, prunes removed
+                // modules, magic-mounts system overlays, loads props and
+                // runs post-fs-data/service scripts (ksud order).
+                runCatching {
+                    val boot = ModuleBootInstaller(this, executor)
+                    boot.installScript()
+                    boot.runBootSequence { stage, result ->
+                        log.append(LogManager.TAG_BOOT, "modules[$stage] rc=${result.code}")
+                    }
+                }.onFailure {
+                    log.append(LogManager.TAG_BOOT, "module boot failed: ${it.message}")
                 }
                 notifyResult(success = true)
                 log.append(LogManager.TAG_BOOT, "elevation finished OK")

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -38,6 +39,23 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.KhlSU.WebView" />
+
+        <!-- Magisk-style superuser prompt; opened from the root-request
+             notification or the Superuser screen's pending banner. -->
+        <activity
+            android:name=".ui.superuser.RootRequestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.KhlSU.Request" />
+
+        <!-- Target of rootd's `am broadcast` when an unknown uid asks for
+             root. Kept non-exported: root (uid 0) bypasses the check. -->
+        <receiver
+            android:name=".superuser.RootRequestReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <service
             android:name=".boot.ElevationService"
