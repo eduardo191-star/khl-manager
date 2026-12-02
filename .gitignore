@@ -8,3 +8,7 @@ build/
 .externalNativeBuild
 .cxx
 local.properties
+
+# claves de firma: solo via secrets de CI, jamas en el repo
+*.jks
+*.keystore
