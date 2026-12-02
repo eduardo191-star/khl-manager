@@ -49,7 +49,7 @@ class ElevationService : Service() {
                 // modules, magic-mounts system overlays, loads props and
                 // runs post-fs-data/service scripts (ksud order).
                 runCatching {
-                    val boot = ModuleBootInstaller(this, executor)
+                    val boot = ModuleBootInstaller(this@ElevationService, executor)
                     boot.installScript()
                     boot.runBootSequence { stage, result ->
                         log.append(LogManager.TAG_BOOT, "modules[$stage] rc=${result.code}")
@@ -76,7 +76,7 @@ class ElevationService : Service() {
     private fun startForegroundNotification() {
         val manager = getSystemService(NotificationManager::class.java)
         ensureChannel(manager)
-        val notification = buildNotification(getString(R.string.boot_notification_elevating))
+        val notification = buildNotification(getString(R.string.boot_notification_elevating)).build()
         startForeground(
             NOTIFICATION_ID,
             notification,

@@ -19,7 +19,7 @@ class ChangeModuleStateUseCase(private val repository: ModuleRepository) {
     suspend operator fun invoke(module: Module, enabled: Boolean) =
         repository.setEnabled(module.id, enabled)
 
-    suspend operator fun invokeMarkRemove(module: Module, remove: Boolean) =
+    suspend fun invokeMarkRemove(module: Module, remove: Boolean) =
         repository.markRemove(module.id, remove)
 }
 

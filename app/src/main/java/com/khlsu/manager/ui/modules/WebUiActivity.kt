@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.WebView
-import android.webkit.WebViewSettings
 import androidx.activity.ComponentActivity
 import com.khlsu.manager.core.root.RootPaths
 import com.khlsu.manager.ui.modules.webui.RootCmd
@@ -36,20 +35,21 @@ class WebUiActivity : ComponentActivity() {
         val rootExecutor =
             com.khlsu.manager.KhlApp.graph(application).root
         val loader = WebUiAssetLoader(this, webroot, RootCmd(rootExecutor))
-        val newBridge = WebUiBridge(this@WebUiActivity, this, moduleId, rootExecutor)
 
-        webView = WebView(this).apply {
+        val newWebView = WebView(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
             configureForModule()
             webViewClient = loader
-            bridge = newBridge
-            addJavascriptInterface(newBridge, BRIDGE_NAME)
-            loadUrl(WebUiAssetLoader.indexUrl(index))
         }
-        setContentView(webView)
+        val newBridge = WebUiBridge(this@WebUiActivity, newWebView, moduleId, rootExecutor)
+        newWebView.addJavascriptInterface(newBridge, BRIDGE_NAME)
+        bridge = newBridge
+        webView = newWebView
+        setContentView(newWebView)
+        newWebView.loadUrl(WebUiAssetLoader.indexUrl(index))
         title = moduleId
     }
 

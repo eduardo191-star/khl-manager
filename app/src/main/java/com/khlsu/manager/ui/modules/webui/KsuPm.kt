@@ -3,7 +3,6 @@ package com.khlsu.manager.ui.modules.webui
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.os.Process
 import android.webkit.JavascriptInterface
 import androidx.core.content.pm.PackageInfoCompat
 import org.json.JSONArray
@@ -22,18 +21,15 @@ class KsuPm(private val context: Context) {
     @JavascriptInterface
     fun listPackages(type: String): String {
         val names = sortedSetOf<String>()
-        for (user in userProfiles()) {
-            val pm = packageManagerFor(user)
-            for (pkg in pm.getInstalledPackages(PackageManager.GET_META_DATA)) {
-                val app = pkg.applicationInfo ?: continue
-                val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                val include = when (type.lowercase()) {
-                    "system" -> isSystem
-                    "user" -> !isSystem
-                    else -> true
-                }
-                if (include) names.add(pkg.packageName)
+        for (pkg in packageManager.getInstalledPackages(PackageManager.GET_META_DATA)) {
+            val app = pkg.applicationInfo ?: continue
+            val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val include = when (type.lowercase()) {
+                "system" -> isSystem
+                "user" -> !isSystem
+                else -> true
             }
+            if (include) names.add(pkg.packageName)
         }
         val array = JSONArray()
         for (name in names) array.put(name)
@@ -45,22 +41,19 @@ class KsuPm(private val context: Context) {
         val wanted = JSONArray(packageNamesJson)
         val byPackage = HashMap<String, MutableList<Entry>>()
         val entries = ArrayList<Entry>(0)
-        for (user in userProfiles()) {
-            val pm = packageManagerFor(user)
-            for (pkg in pm.getInstalledPackages(PackageManager.GET_META_DATA)) {
-                val app = pkg.applicationInfo ?: continue
-                entries.add(
-                    Entry(
-                        packageName = pkg.packageName,
-                        versionName = pkg.versionName ?: "",
-                        versionCode = PackageInfoCompat.getLongVersionCode(pkg),
-                        label = runCatching { pm.getApplicationLabel(app).toString() }
-                            .getOrDefault(pkg.packageName),
-                        isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                        uid = app.uid,
-                    ),
-                )
-            }
+        for (pkg in packageManager.getInstalledPackages(PackageManager.GET_META_DATA)) {
+            val app = pkg.applicationInfo ?: continue
+            entries.add(
+                Entry(
+                    packageName = pkg.packageName,
+                    versionName = pkg.versionName ?: "",
+                    versionCode = PackageInfoCompat.getLongVersionCode(pkg),
+                    label = runCatching { packageManager.getApplicationLabel(app).toString() }
+                        .getOrDefault(pkg.packageName),
+                    isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    uid = app.uid,
+                ),
+            )
         }
         for (entry in entries) {
             byPackage.getOrPut(entry.packageName) { ArrayList() }.add(entry)
@@ -81,12 +74,7 @@ class KsuPm(private val context: Context) {
         return array.toString()
     }
 
-    private fun userProfiles(): List<Int> = runCatching {
-        val um = context.getSystemService(Context.USER_SERVICE) as android.os.UserManager
-        um.userProfiles.map { it.identifier }
-    }.getOrDefault(listOf(Process.myUid() / 100000))
-
-    private fun packageManagerFor(user: Int): PackageManager = context.packageManager
+    private val packageManager: PackageManager get() = context.packageManager
 
     private data class Entry(
         val packageName: String,

@@ -24,7 +24,7 @@ class RootRequestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val cookie = intent.getStringExtra(EXTRA_COOKIE) ?: return
         val manager = context.getSystemService(NotificationManager::class.java)
-        ensureChannel(manager)
+        ensureChannel(context, manager)
 
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -51,7 +51,7 @@ class RootRequestReceiver : BroadcastReceiver() {
         manager.notify(cookie.hashCode(), notification)
     }
 
-    private fun ensureChannel(manager: NotificationManager?) {
+    private fun ensureChannel(context: Context, manager: NotificationManager?) {
         if (manager == null) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(

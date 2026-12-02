@@ -11,7 +11,7 @@ import kotlinx.coroutines.runBlocking
  * so blocking there is safe and expected (KernelSU does the same with its
  * root shell).
  */
-internal class RootCmd(private val executor: RootExecutor) {
+class RootCmd(private val executor: RootExecutor) {
 
     fun exec(command: String, timeoutSeconds: Int = DEFAULT_TIMEOUT_SECONDS): ShellResult =
         runBlocking { executor.exec(command, timeoutSeconds) }

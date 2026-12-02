@@ -27,7 +27,6 @@ class WebUiAssetLoader(
     private val webroot: String,
     private val root: RootCmd,
 ) : WebViewClient() {
-
     private val webrootCanonical: String =
         runCatching { java.io.File(webroot).canonicalPath }.getOrDefault(webroot)
 
