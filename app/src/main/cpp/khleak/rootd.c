@@ -36,6 +36,7 @@
 #include <sys/syscall.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <dirent.h>
 #include <getopt.h>
 #include <pwd.h>
@@ -1563,16 +1564,85 @@ int su_install(void)
 mount_it:
 	if (mkshrc_is_mounted()) {
 		LOG("[su-install] bind mount ya activo");
-		return 0;
-	}
-	if (mount("/data/local/tmp/mkshrc.khl", "/system/etc/mkshrc", NULL,
-		  MS_BIND, NULL)) {
+	} else if (mount("/data/local/tmp/mkshrc.khl", "/system/etc/mkshrc",
+			NULL, MS_BIND, NULL)) {
 		ERR("[su-install] mount --bind: errno=%d (%s)", errno,
 		    strerror(errno));
 		return 1;
+	} else {
+		LOG("[su-install] bind mount /system/etc/mkshrc OK");
 	}
-	LOG("[su-install] bind mount /system/etc/mkshrc OK");
-	LOG("[su-install] listo: adb shell -> su  |  su -c <cmd>");
+
+	/*
+	 * 3) overlay /system/bin con su en el PATH.
+	 *
+	 * El wrapper en /data/local/tmp no lo encuentra nadie: en Android 15
+	 * ese directorio no está en el PATH ni para adb shell, y para las
+	 * apps (flujo Magisk: exec su -> rootd -> prompt) hace falta un
+	 * system_file en un directorio del PATH. /system es de solo lectura
+	 * (AVB), pero un overlayfs no toca el disco: lowerdir=/system/bin,
+	 * upper=tmpfs-en-/data con sólo nuestro su. Coste RAM ~0.
+	 * Visible para apps porque comparten el mount ns de init (rootd
+	 * comparte el de adbd, que no se desasocia).
+	 */
+	{
+		struct stat st;
+
+		if (stat("/system/bin/su", &st) == 0) {
+			LOG("[su-install] /system/bin/su ya visible");
+		} else {
+			char opts[512];
+			/*
+			 * upper en tmpfs: /data va con casefold y overlayfs
+			 * rechaza un upperdir "case-insensitive capable"
+			 * (dmesg: "case-insensitive capable filesystem on
+			 * .../upper not supported"). tmpfs no: montamos uno
+			 * diminuto (sólo cabe el wrapper su, ~KB de RAM).
+			 */
+			if (mount("tmpfs", "/data/local/tmp/khlbin", "tmpfs",
+				  MS_NOSUID | MS_NODEV, "size=64k")) {
+				ERR("[su-install] tmpfs khlbin: errno=%d (%s)",
+				    errno, strerror(errno));
+				return 1;
+			}
+			(void)mkdir("/data/local/tmp/khlbin/upper", 0755);
+			(void)mkdir("/data/local/tmp/khlbin/work", 0700);
+
+			rc = write_file("/data/local/tmp/khlbin/upper/su",
+					SU_WRAPPER,
+					sizeof(SU_WRAPPER) - 1, 0755);
+			if (rc) {
+				ERR("[su-install] upper/su: errno=%d", -rc);
+				return 1;
+			}
+			/* contexto system_file para que las apps puedan ejecutarlo */
+			if (setxattr("/data/local/tmp/khlbin/upper/su",
+				     "security.selinux",
+				     "u:object_r:system_file:s0",
+				     sizeof("u:object_r:system_file:s0") - 1,
+				     0)) {
+				ERR("[su-install] setxattr selinux: errno=%d "
+				    "(sin esto las apps no lo ejecutan en "
+				    "enforcing)", errno);
+			}
+
+			snprintf(opts, sizeof(opts),
+				 "lowerdir=/system/bin,"
+				 "upperdir=/data/local/tmp/khlbin/upper,"
+				 "workdir=/data/local/tmp/khlbin/work");
+			if (mount("overlay", "/system/bin", "overlay", 0,
+				  opts)) {
+				ERR("[su-install] overlay /system/bin: "
+				    "errno=%d (%s)", errno, strerror(errno));
+				return 1;
+			}
+			LOG("[su-install] overlay /system/bin OK "
+			    "(su en el PATH)");
+		}
+	}
+
+	LOG("[su-install] listo: adb shell -> su  |  su -c <cmd>  |  "
+	    "apps: exec su");
 	return 0;
 }
 
@@ -1591,6 +1661,17 @@ int su_remove(void)
 	} else {
 		LOG("[su-remove] no había mount");
 	}
+
+	/* overlay /system/bin: sólo si el upper es nuestro (su dentro) */
+	if (access("/system/bin/su", X_OK) == 0) {
+		if (umount2("/system/bin", MNT_DETACH)) {
+			ERR("[su-remove] umount overlay /system/bin: errno=%d",
+			    errno);
+			return 1;
+		}
+		LOG("[su-remove] overlay /system/bin retirado");
+	}
+	(void)umount2("/data/local/tmp/khlbin", MNT_DETACH);
 	return 0;
 }
 
