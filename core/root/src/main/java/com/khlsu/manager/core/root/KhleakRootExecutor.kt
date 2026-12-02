@@ -60,6 +60,24 @@ class KhleakRootExecutor(
                 )
             }
 
+            // Cold boot: with SELinux Enforcing the app's own SELinux domain
+            // (untrusted_app) cannot write tracefs at all, and the lagos
+            // slide oracle needs the rss_stat trigger — so the exploit cannot
+            // run from here until something with the shell context (adb,
+            // revivir-root.sh via Termux:Boot) has flipped SELinux permissive
+            // once. Fail fast with actionable guidance instead of a cryptic
+            // EACCES cascade.
+            if (Props.selinuxMode() == "Enforcing" && !tracefsTriggerWritable()) {
+                return@withContext ShellResult(
+                    code = 1,
+                    stdout = "",
+                    stderr = "SELinux Enforcing: en arranque en frío la app no puede " +
+                        "escribir tracefs. Revive el root por adb shell " +
+                        "(~/moto/revivir-root.sh o Termux:Boot); tras eso, " +
+                        "Activar root funciona desde la app.",
+                )
+            }
+
             onProgress("running ${binary()} root --daemon")
             // The elevation chain takes ~1 minute on lagos; give it room.
             val first = Shell.exec(
@@ -100,6 +118,19 @@ class KhleakRootExecutor(
             ?.trim()
             ?: return@withContext false
         return@withContext (hex.toLongOrNull(16) ?: 0L) != 0L
+    }
+
+    /**
+     * Probe for the rss_stat trigger: the one tracefs file the lagos exploit
+     * needs. Writable from the app uid only when SELinux is permissive.
+     */
+    private fun tracefsTriggerWritable(): Boolean = try {
+        java.io.RandomAccessFile(
+            "/sys/kernel/tracing/events/kmem/rss_stat/trigger",
+            "rw",
+        ).use { true }
+    } catch (_: Exception) {
+        false
     }
 
     override suspend fun installSu(): ShellResult = exec("${binary()} su-install")
