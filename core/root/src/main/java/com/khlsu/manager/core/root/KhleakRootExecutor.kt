@@ -14,7 +14,8 @@ import java.io.File
  * - Commands go through `libkhl.so su -c "<command>"`, which talks to the
  *   rootd daemon over its abstract socket.
  * - If the daemon is down, [elevate] runs the exploit (`root --daemon`)
- *   first; after that every command works again.
+ *   first; after that every command works again. Any previous instance is
+ *   cleaned up first (`rootd-stop`, or `clean` as root when a daemon answers).
  * - On lagos the first elevation pass lands zero-cred (uid 0, no caps):
  *   kprobe_events is not writable for non-root uids, and the fake-cred
  *   (FULLCAP) path needs the kprobe oracle. As uid 0 the file is owner-writable
@@ -41,6 +42,24 @@ class KhleakRootExecutor(
 
     override suspend fun elevate(onProgress: (String) -> Unit): ShellResult =
         withContext(Dispatchers.IO) {
+            // Pre-clean: a leftover daemon or a stray elevation run would
+            // fight this one over the same tracefs triggers, and the kernel
+            // pressure budget is per boot. When a daemon is alive, `clean`
+            // run as root kills every leftover khleak process (locker,
+            // killer, holder, rootd itself) in one shot. Without a daemon
+            // there is nothing we can kill from the app uid, so just try the
+            // socket-based stop in case the daemon is wedged.
+            onProgress("cleaning previous instances")
+            if (isAvailable()) {
+                runSu("'${binary()}' clean", timeoutSeconds = 60)
+            } else {
+                Shell.exec(
+                    binary(),
+                    listOf("rootd-stop"),
+                    Shell.Options(timeoutSeconds = 20),
+                )
+            }
+
             onProgress("running ${binary()} root --daemon")
             // The elevation chain takes ~1 minute on lagos; give it room.
             val first = Shell.exec(
