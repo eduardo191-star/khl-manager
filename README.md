@@ -85,25 +85,24 @@ in rootd (client uid → decision) — see the khleak repo for the daemon side.
 
 ## Architecture
 
+Multi-module Gradle project (see `docs/ARCHITECTURE.md` for the dependency
+graph):
+
 ```
-app/src/main/java/com/khlsu/manager/
-├── KhlApp.kt              # service locator (Graph)
-├── MainActivity.kt        # single-activity Compose host
-├── boot/                  # BootReceiver + ElevationService
-├── core/
-│   ├── shell/             # Shell/ShellResult: the only place that exec()s
-│   ├── root/              # RootExecutor, KhleakRootExecutor, RootPaths
-│   ├── modules/           # Module model, prop parser, repo, installer
-│   ├── superuser/         # policy model, JSON codec, app list provider
-│   ├── log/               # LogManager (single log store)
-│   ├── system/            # Props + SystemInfo
-│   └── settings/          # SettingsRepository + ThemeMode
-├── ui/
-│   ├── theme/ navigation/ components/   # shared UI layer
-│   ├── status/ superuser/ modules/ logs/ settings/
-│   └── VmFactory.kt       # one ViewModel factory for every screen
-└── util/                  # Formatters, FlowExt
+:app            Compose UI + domain use cases + boot components + native build
+:core:common    pure-Kotlin helpers (formatters, flow ext)
+:core:shell     the only code that spawns processes (Shell/ShellResult)
+:core:root      RootExecutor + KhleakRootExecutor + RootPaths
+:core:modules   KernelSU-compatible module model, repository, installer
+:core:superuser policy model + JSON codec + installed-apps provider
+:core:log       single app log store with rotation
+:core:system    system properties (reflection) + device info
+:core:settings  SharedPreferences-backed settings with StateFlow
 ```
+
+The root engine sources live in `app/src/main/cpp/khleak/` and are built with
+the NDK via CMake into a PIE executable packaged as `libkhl.so` (details in
+`docs/ARCHITECTURE.md`).
 
 Dependencies are declared in `gradle/libs.versions.toml` (version catalog)
 with a mirrored machine-readable list in `gradle/dependencies.json`; both

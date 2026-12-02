@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default feature switches applied when the user has never changed them. -->
+    <bool name="default_auto_elevate_on_boot">true</bool>
+    <bool name="default_install_su_on_boot">true</bool>
+    <bool name="default_dynamic_color">true</bool>
+    <bool name="default_request_notifications">true</bool>
+</resources>

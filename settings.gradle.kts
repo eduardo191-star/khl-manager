@@ -21,4 +21,13 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "KhlSU"
+
 include(":app")
+include(":core:common")
+include(":core:shell")
+include(":core:root")
+include(":core:modules")
+include(":core:superuser")
+include(":core:log")
+include(":core:system")
+include(":core:settings")

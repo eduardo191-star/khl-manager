@@ -2,12 +2,12 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.khlsu.manager"
     compileSdk = 35
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "com.khlsu.manager"
@@ -15,6 +15,28 @@ android {
         targetSdk = 35
         versionCode = 100
         versionName = "1.0.0"
+
+        ndk {
+            // The root engine is arm64-only (lagos is aarch64).
+            abiFilters += listOf("arm64-v8a")
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += ""
+                arguments += listOf(
+                    "-DANDROID_STL=none",
+                    "-DCMAKE_BUILD_TYPE=Release",
+                )
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {
@@ -57,6 +79,15 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:common"))
+    implementation(project(":core:shell"))
+    implementation(project(":core:root"))
+    implementation(project(":core:modules"))
+    implementation(project(":core:superuser"))
+    implementation(project(":core:log"))
+    implementation(project(":core:system"))
+    implementation(project(":core:settings"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.lifecycle.runtime.ktx)

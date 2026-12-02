@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Maximum number of lines kept by LogManager before trimming. -->
-    <integer name="log_max_lines">2000</integer>
-    <!-- Timeout in seconds for a single root command. -->
-    <integer name="root_command_timeout_seconds">30</integer>
-</resources>

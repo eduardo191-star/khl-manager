@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Default feature switches; the Settings screen can override them at runtime. -->
-    <bool name="default_auto_elevate_on_boot">true</bool>
-    <bool name="default_install_su_on_boot">true</bool>
-    <bool name="default_dynamic_color">true</bool>
-    <bool name="default_request_notifications">true</bool>
-    <bool name="device_is_arm64">true</bool>
-</resources>
