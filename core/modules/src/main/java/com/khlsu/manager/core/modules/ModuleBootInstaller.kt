@@ -15,8 +15,8 @@ import java.io.File
  *   prune                  run uninstall.sh + rm -rf for `remove` modules
  *   mount                  magic mount via `khl modules-mount`
  *   props                  setprop every enabled module's system.prop
- *   scripts <stage>        <stage>.d/* + per-module <stage>.sh with the
- *                          ksud script environment
+ *   scripts <stage>        <stage>.d scripts + per-module <stage>.sh with
+ *                          the ksud script environment
  *
  * The magic mount itself lives in the native binary (khlsu_mount.c); the
  * script locates it through the KHL_BIN line prepended here.
