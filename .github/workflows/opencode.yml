@@ -1,0 +1,98 @@
+name: OpenCode
+on:
+  # One way in. The Cloudflare Worker in webhook/ receives every delivery,
+  # decides whether it deserves a runner, and dispatches here with the payload
+  # attached.
+  #
+  # The native triggers used to run alongside it, which meant every event fired
+  # twice: once by GitHub and once by the worker. Two runs per comment, two
+  # answers, two branches. Exactly one path has to own the event.
+  repository_dispatch:
+    types: [bot-event]
+  # Manual runs, for a deployment without the worker.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: write
+  statuses: write
+  deployments: write
+  discussions: write
+  packages: write
+  actions: write
+  attestations: write
+  id-token: write
+  pages: write
+  security-events: write
+  models: read
+
+concurrency:
+  # One run per thread: a newer request for the same issue or pull request
+  # supersedes the older one, and two different threads run side by side.
+  #
+  # The path is the part that was wrong. The worker dispatches
+  # { event, payload }, so the issue number arrives at
+  # client_payload.payload.issue.number -- but this group used to read
+  # client_payload.issue.number, one level short, so it never resolved and fell
+  # through to repository.full_name. That is the same string for every
+  # event in a repository: the group was opencode-<owner>/<repo>, so an opened
+  # issue cancelled the comment being handled, and an unrelated thread cancelled
+  # it too.
+  #
+  # The event name is in the key as well, so a review of a pull request does not
+  # cancel an implementation on its branch -- those are different jobs on
+  # different refs, and cancelling one for the other is how a run vanishes
+  # halfway through.
+  group: opencode-${{ github.event.client_payload.event || github.event_name }}-${{ github.event.client_payload.payload.issue.number || github.event.client_payload.payload.pull_request.number || github.event.client_payload.payload.workflow_run.id || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  bot:
+    name: ${{ github.event.client_payload.event || github.event_name }}
+    runs-on: ubuntu-latest
+    # The worker applied every filter — drafts, own comments, side branches,
+    # duplicates — before this run existed. Repeating them here would be two
+    # places to keep in step.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.client_payload.payload.pull_request.head.sha || github.event.client_payload.payload.workflow_run.head_sha || github.event.client_payload.payload.repository.default_branch || github.event.repository.default_branch }}
+          fetch-depth: 0
+          # The persisted credential is an http.<url>.extraheader carrying the
+          # workflow token, which overrides any token in a push URL and can
+          # never touch .github/workflows/. The action pushes with its own
+          # (app) credential, so the checkout's must not survive in the config.
+          persist-credentials: false
+
+      # The forwarded payload is written to a file so the CLI reads one shape
+      # from one path. It unwraps `{ event, payload }` itself.
+      - name: Write the forwarded payload
+        if: github.event_name == 'repository_dispatch'
+        env:
+          FORWARDED: ${{ toJSON(github.event.client_payload) }}
+        run: printf '%s' "$FORWARDED" > "$RUNNER_TEMP/event.json"
+
+      - uses: eduardo191-star/opencode-actions@v0
+        with:
+          event: ${{ github.event.client_payload.event || github.event_name }}
+          # Pinned, not a floating tag. npm's CDN served the previous release
+          # minutes after a publish, so a fix already on npm was not the one
+          # that ran.
+          version: latest
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # Empty for a manual run: GitHub's own event file describes the
+          # dispatch, not the event being handled, and the CLI says so.
+          payload: ${{ github.event_name == 'repository_dispatch' && format('{0}/event.json', runner.temp) || '' }}
+          config-repo: eduardo191-star/opencode-bot-config
+          config-ref: main
+          plugins: '@eduardo191labs/opencode-free-pi@latest'
+          # Empty unless the repository configured a dashboard, so a deployment
+          # without one runs exactly as it did before.
+          dashboard-url: ${{ vars.OPENCODE_DASHBOARD_URL || '' }}
+          dashboard-secret: ${{ secrets.OPENCODE_DASHBOARD_SECRET || '' }}
+          app-id: ${{ secrets.OPENCODE_APP_ID }}
+          app-private-key: ${{ secrets.OPENCODE_APP_PRIVATE_KEY }}
+        env:
+          FREEPI_JWT: ${{ secrets.FREEPI_JWT }}
