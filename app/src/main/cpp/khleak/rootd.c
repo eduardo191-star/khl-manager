@@ -352,7 +352,9 @@ static void su_run_oneshot(int c, char **argv, const struct su_exec *e)
 	if (p < 0)
 		su_fail(c, e->stfd, 126, "fork: errno=%d", errno);
 
-	(void)waitpid(p, &st, 0);
+	/* SIGCHLD ya está en SIG_DFL (handle_client); ECHILD no debería ocurrir */
+	if (waitpid(p, &st, 0) < 0)
+		st = 0;		/* desconocido: reportar 0 */
 	code = (uint8_t)(WIFEXITED(st) ? WEXITSTATUS(st) :
 			 128 + WTERMSIG(st));
 	/* código de salida por el pipe regalado (SCM_RIGHTS) */
@@ -417,7 +419,9 @@ static void serve_interactive(int c, char **argv, const struct su_exec *e)
 	relay_fds(c, m);
 	close(m);
 	(void)kill(p, SIGHUP);
-	(void)waitpid(p, &st, 0);
+	/* SIGCHLD ya está en SIG_DFL (handle_client); ECHILD no debería ocurrir */
+	if (waitpid(p, &st, 0) < 0)
+		st = 0;		/* desconocido: reportar 0 */
 	code = (uint8_t)(WIFEXITED(st) ? WEXITSTATUS(st) :
 			 128 + WTERMSIG(st));
 	/* código de salida por el pipe regalado (SCM_RIGHTS) */
@@ -441,6 +445,17 @@ static void handle_client(int c, uid_t caller_uid, pid_t caller_pid)
 	size_t used = 0;
 	ssize_t n;
 	int stfd = -1;
+
+	/*
+	 * 【restaurar SIGCHLD】rootd_run instala SIG_IGN para auto-recolectar
+	 * los hijos que atienden conexiones. Este hijo lo hereda, y con
+	 * SIG_IGN el kernel recolecta solo al nieto (el comando): el
+	 * waitpid() de su_run_oneshot/serve_interactive falla con ECHILD,
+	 * `st` queda sin rellenar y el código de salida reportado era
+	 * siempre 0 (`su -c "exit 3"` → rc=0). Aquí el hijo SÍ quiere
+	 * esperar a su propio hijo, así que vuelve a SIG_DFL.
+	 */
+	(void)signal(SIGCHLD, SIG_DFL);
 
 	/*
 	 * 读请求行（最多 2KB，遇 \n 结束）。
