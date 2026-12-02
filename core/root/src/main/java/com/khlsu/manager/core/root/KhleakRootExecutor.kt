@@ -6,6 +6,7 @@ import com.khlsu.manager.core.shell.ShellResult
 import com.khlsu.manager.core.system.Props
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Root transport backed by the bundled khleak binary (libkhl.so).
