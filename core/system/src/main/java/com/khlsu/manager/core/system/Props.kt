@@ -8,9 +8,19 @@ import android.os.Build
  */
 object Props {
 
+    /**
+     * android.os.SystemProperties is hidden API (absent from the SDK
+     * stubs), so it is reached through reflection; every device property
+     * read in the app funnels through this single accessor.
+     */
+    private val sysPropGet: java.lang.reflect.Method? = runCatching {
+        Class.forName("android.os.SystemProperties")
+            .getMethod("get", String::class.java, String::class.java)
+    }.getOrNull()
+
     fun get(name: String, fallback: String = ""): String =
         runCatching {
-            android.os.SystemProperties.get(name, fallback)
+            sysPropGet?.invoke(null, name, fallback) as? String ?: fallback
         }.getOrElse { fallback }
 
     val sdkInt: Int get() = Build.VERSION.SDK_INT
