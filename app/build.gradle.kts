@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -41,14 +43,18 @@ android {
 
     signingConfigs {
         getByName("debug") {
-            // Fixed keystore committed to the repo: CI signs every build with
-            // the same key, so updates install in place instead of failing
-            // with INSTALL_FAILED_UPDATE_INCOMPATIBLE (per-run generated
-            // debug keystores all differ).
-            storeFile = rootProject.file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            // CI decodes the signing JKS from repo secrets (ANDROID_JKS_BASE64)
+            // and points ANDROID_KS_FILE at it, so every build is signed with
+            // the same key and updates install in place. Without those env
+            // vars (local builds) Gradle falls back to its auto-generated
+            // debug keystore.
+            val ksFile = System.getenv("ANDROID_KS_FILE")
+            if (ksFile != null && File(ksFile).exists()) {
+                storeFile = File(ksFile)
+                storePassword = System.getenv("ANDROID_KS_STORE_PASS") ?: "android"
+                keyAlias = System.getenv("ANDROID_KS_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("ANDROID_KS_KEY_PASS") ?: "android"
+            }
         }
     }
 
