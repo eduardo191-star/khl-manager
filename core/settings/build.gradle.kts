@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+dependencies {
+    implementation(libs.kotlinx.coroutines.android)
+}
+
 android {
     namespace = "com.khlsu.manager.core.settings"
     compileSdk = 35
