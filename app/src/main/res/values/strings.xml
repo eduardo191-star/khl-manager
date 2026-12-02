@@ -15,7 +15,7 @@
     <string name="status_root_inactive">Root is not active</string>
     <string name="status_root_unknown">Root state unknown</string>
     <string name="status_activate">Activate root</string>
-    <string name="status_elevating">Elevating… this takes around a minute</string>
+    <string name="status_elevating">Elevating… this can take a few minutes</string>
     <string name="status_install_su">Install su wrapper</string>
     <string name="status_remove_su">Remove su wrapper</string>
     <string name="status_card_daemon">rootd daemon</string>

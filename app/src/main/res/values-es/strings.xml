@@ -13,7 +13,7 @@
     <string name="status_root_inactive">Root no activo</string>
     <string name="status_root_unknown">Estado de root desconocido</string>
     <string name="status_activate">Activar root</string>
-    <string name="status_elevating">Elevando… tarda alrededor de un minuto</string>
+    <string name="status_elevating">Elevando… puede tardar unos minutos</string>
     <string name="status_install_su">Instalar wrapper su</string>
     <string name="status_remove_su">Quitar wrapper su</string>
     <string name="status_card_daemon">Demonio rootd</string>

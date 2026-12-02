@@ -15,6 +15,11 @@ import java.io.File
  *   rootd daemon over its abstract socket.
  * - If the daemon is down, [elevate] runs the exploit (`root --daemon`)
  *   first; after that every command works again.
+ * - On lagos the first elevation pass lands zero-cred (uid 0, no caps):
+ *   kprobe_events is not writable for non-root uids, and the fake-cred
+ *   (FULLCAP) path needs the kprobe oracle. As uid 0 the file is owner-writable
+ *   again, so [elevate] runs a second fake-cred pass through su to upgrade
+ *   the daemon to FULLCAP whenever CapEff is still zero.
  */
 class KhleakRootExecutor(
     private val context: Context,
@@ -38,12 +43,45 @@ class KhleakRootExecutor(
         withContext(Dispatchers.IO) {
             onProgress("running ${binary()} root --daemon")
             // The elevation chain takes ~1 minute on lagos; give it room.
-            Shell.exec(
+            val first = Shell.exec(
                 binary(),
                 listOf("root", "--daemon", "--attempts", "8"),
                 Shell.Options(timeoutSeconds = ELEVATE_TIMEOUT_SECONDS),
             )
+            if (!first.success) return@withContext first
+
+            // Stage 2 (FULLCAP upgrade): if the daemon came up zero-cred
+            // (CapEff = 0), re-run fake-cred as uid 0, where kprobe_events is
+            // owner-writable. The old daemon must die first so the new one
+            // can bind the abstract socket; both steps share one su call so
+            // we do not lose root between them.
+            if (hasCapEff()) {
+                onProgress("daemon already has FULLCAP")
+                return@withContext first
+            }
+            onProgress("zero-cred daemon up; upgrading to FULLCAP via fake-cred")
+            Shell.exec(
+                binary(),
+                listOf(
+                    "su", "-c",
+                    "'${binary()}' rootd-stop; sleep 1; " +
+                        "'${binary()}' root --daemon --attempts 8",
+                ),
+                Shell.Options(timeoutSeconds = ELEVATE_TIMEOUT_SECONDS),
+            )
         }
+
+    /** True when the su child reports a non-zero CapEff (FULLCAP present). */
+    private suspend fun hasCapEff(): Boolean = withContext(Dispatchers.IO) {
+        val result = runSu("grep '^CapEff:' /proc/self/status", timeoutSeconds = 15)
+        val hex = result.stdout
+            .lineSequence()
+            .firstOrNull { it.startsWith("CapEff:") }
+            ?.substringAfter(':')
+            ?.trim()
+            ?: return@withContext false
+        return@withContext (hex.toLongOrNull(16) ?: 0L) != 0L
+    }
 
     override suspend fun installSu(): ShellResult = exec("${binary()} su-install")
 

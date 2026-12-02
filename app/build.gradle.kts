@@ -39,6 +39,19 @@ android {
         }
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // Fixed keystore committed to the repo: CI signs every build with
+            // the same key, so updates install in place instead of failing
+            // with INSTALL_FAILED_UPDATE_INCOMPATIBLE (per-run generated
+            // debug keystores all differ).
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
