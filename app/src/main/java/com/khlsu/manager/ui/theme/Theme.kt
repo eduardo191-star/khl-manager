@@ -15,13 +15,35 @@ import com.khlsu.manager.core.settings.ThemeMode
 private val LightColors = lightColorScheme(
     primary = KhlPrimary,
     onPrimary = KhlOnPrimary,
+    primaryContainer = KhlPrimaryContainer,
+    onPrimaryContainer = KhlOnPrimaryContainer,
+    secondary = KhlSecondary,
+    onSecondary = KhlOnSecondary,
+    secondaryContainer = KhlSecondaryContainer,
+    onSecondaryContainer = KhlOnSecondaryContainer,
     surface = KhlSurface,
+    onSurface = KhlOnSurface,
+    surfaceVariant = KhlSurfaceVariant,
+    onSurfaceVariant = KhlOnSurfaceVariant,
+    outline = KhlOutline,
+    error = KhlError,
 )
 
 private val DarkColors = darkColorScheme(
     primary = KhlPrimaryDark,
     onPrimary = KhlOnPrimaryDark,
+    primaryContainer = KhlPrimaryContainerDark,
+    onPrimaryContainer = KhlOnPrimaryContainerDark,
+    secondary = KhlSecondaryDark,
+    onSecondary = KhlOnSecondaryDark,
+    secondaryContainer = KhlSecondaryContainerDark,
+    onSecondaryContainer = KhlOnSecondaryContainerDark,
     surface = KhlSurfaceDark,
+    onSurface = KhlOnSurfaceDark,
+    surfaceVariant = KhlSurfaceVariantDark,
+    onSurfaceVariant = KhlOnSurfaceVariantDark,
+    outline = KhlOutlineDark,
+    error = KhlErrorDark,
 )
 
 /** Applies the user's theme settings (mode + dynamic color) app-wide. */

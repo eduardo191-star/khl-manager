@@ -34,7 +34,6 @@ import com.khlsu.manager.R
 import com.khlsu.manager.ui.VmFactory
 import com.khlsu.manager.ui.components.DrawableImage
 import com.khlsu.manager.ui.components.EmptyState
-import com.khlsu.manager.ui.components.SectionHeader
 
 /**
  * App authorization screen: allow/deny root per app, KernelSU-manager style,
@@ -50,13 +49,6 @@ fun SuperuserScreen(
     val context = LocalContext.current
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        SectionHeader(
-            title = stringResource(R.string.superuser_title),
-            subtitle = stringResource(
-                R.string.superuser_default_mode_summary,
-            ) + ": " + state.policy.defaultPolicy,
-        )
-
         if (state.pendingRequests.isNotEmpty()) {
             Card(
                 Modifier
@@ -117,9 +109,16 @@ fun SuperuserScreen(
         }
 
         if (state.filteredApps.isEmpty()) {
-            EmptyState(Icons.Filled.Apps, stringResource(R.string.superuser_empty))
+            EmptyState(
+                Icons.Filled.Apps,
+                stringResource(R.string.superuser_empty),
+                Modifier.weight(1f),
+            )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
                 items(state.filteredApps, key = { it.packageName }) { app ->
                     val allowed = app.packageName in state.allowedPackages
                     ListItem(

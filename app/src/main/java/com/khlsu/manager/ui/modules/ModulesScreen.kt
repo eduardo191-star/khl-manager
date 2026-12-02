@@ -41,7 +41,6 @@ import com.khlsu.manager.core.modules.Module
 import com.khlsu.manager.ui.VmFactory
 import com.khlsu.manager.ui.components.ConfirmDialog
 import com.khlsu.manager.ui.components.EmptyState
-import com.khlsu.manager.ui.components.SectionHeader
 
 /**
  * Module manager: install button (SAF zip picker), installed module list
@@ -74,11 +73,6 @@ fun ModulesScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        SectionHeader(
-            title = stringResource(R.string.modules_title),
-            subtitle = stringResource(R.string.modules_install),
-        )
-
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = {
@@ -106,11 +100,17 @@ fun ModulesScreen(
         }
 
         if (state.modules.isEmpty() && !state.busy) {
-            EmptyState(Icons.Filled.Extension, stringResource(R.string.modules_empty))
+            EmptyState(
+                Icons.Filled.Extension,
+                stringResource(R.string.modules_empty),
+                Modifier.weight(1f),
+            )
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .weight(1f),
             ) {
                 items(state.modules, key = { it.id }) { module ->
                     ModuleCard(

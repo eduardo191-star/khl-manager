@@ -6,10 +6,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -21,9 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.khlsu.manager.KhlApp
 import com.khlsu.manager.R
-import com.khlsu.manager.ui.components.SectionHeader
 import com.khlsu.manager.ui.components.StatusCard
 import com.khlsu.manager.ui.components.StatusCardRow
 import com.khlsu.manager.ui.theme.KhlError
@@ -45,19 +50,67 @@ fun StatusScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionHeader(
-            title = stringResource(R.string.status_title),
-            subtitle = if (state.root.healthy) {
-                stringResource(R.string.status_root_active)
-            } else {
-                stringResource(R.string.status_root_inactive)
-            },
-        )
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = if (state.root.healthy) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+            ),
+        ) {
+            Row(
+                Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (state.root.healthy) Icons.Filled.Shield else Icons.Outlined.Shield,
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp),
+                    tint = if (state.root.healthy) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                Column {
+                    Text(
+                        if (state.root.healthy) {
+                            stringResource(R.string.status_root_active)
+                        } else {
+                            stringResource(R.string.status_root_inactive)
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (state.root.healthy) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        stringResource(R.string.status_card_daemon) + ": " +
+                            if (state.root.daemonAlive) {
+                                stringResource(R.string.status_value_yes)
+                            } else {
+                                stringResource(R.string.status_value_no)
+                            } +
+                            " · SELinux: " + state.root.selinuxMode,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.root.healthy) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+        }
 
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
                 onClick = viewModel::activateRoot,
@@ -69,6 +122,7 @@ fun StatusScreen(
             OutlinedButton(
                 onClick = viewModel::refresh,
                 enabled = !state.busy,
+                modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.logs_refresh))
             }
@@ -131,16 +185,21 @@ fun StatusScreen(
             monospaceValue = true,
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             OutlinedButton(
                 onClick = { viewModel.toggleSu(true) },
                 enabled = !state.busy && state.root.healthy && !state.root.suInstalled,
+                modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.status_install_su))
             }
             OutlinedButton(
                 onClick = { viewModel.toggleSu(false) },
                 enabled = !state.busy && state.root.healthy && state.root.suInstalled,
+                modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.status_remove_su))
             }
